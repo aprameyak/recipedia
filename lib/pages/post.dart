@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:recipedia/widgets/main_scaffold_with_bottom_navbar.dart';
 import 'package:recipedia/auth/auth.dart';
+import 'package:recipedia/models/recipe.dart';
+import 'package:recipedia/services/recipe_service.dart';
 
 class PostPage extends StatefulWidget {
   const PostPage({super.key});
@@ -32,37 +34,58 @@ class _PostPageState extends State<PostPage> {
     });
   }
 
-  void _submitForm() {
-    if (_formKey.currentState?.validate() ?? false) {
-      // final formattedTime = DateFormat("yyyy-MM-ddTHH:mm:ss'Z'").format(now);
+  Future<void> _submitForm() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (userID == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sign in to post a recipe')),
+      );
+      return;
+    }
 
-      // Construct the payload for backend submission
-      // final payload = {
-      //   'recipe': _recipeController.text,
-      //   'initRecipeImage': _initImageController.text,
-      //   'allImageFollowUpsToCompare': _followUpControllers
-      //       .map((c) => c.text)
-      //       .where((s) => s.isNotEmpty)
-      //       .toList(),
-      //   'timeStamp': formattedTime,
-      //   'caption': _captionController.text,
-      // };
-      if (userID == null) {
-        debugPrint("Not logged in");
-      }
-      // add backend here
+    final images = [
+      _initImageController.text.trim(),
+      ..._followUpControllers.map((c) => c.text.trim()).where((s) => s.isNotEmpty),
+    ];
+    final caption = _captionController.text.trim();
+    final now = DateTime.now();
+    final recipe = Recipe(
+      id: '',
+      title: _recipeController.text.trim(),
+      description: caption,
+      authorId: userID!,
+      authorName: '',
+      authorAvatar: '',
+      images: images,
+      ingredients: const [],
+      instructions: caption.isEmpty ? const [] : caption.split('\n'),
+      prepTime: 0,
+      cookTime: 0,
+      servings: 1,
+      difficulty: 'Medium',
+      categories: const [],
+      tags: const [],
+      createdAt: now,
+      updatedAt: now,
+    );
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text("Post submitted!")));
-
-      // clear form
+    try {
+      await RecipeService.saveRecipe(recipe);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Post submitted!')),
+      );
       _recipeController.clear();
       _initImageController.clear();
       _captionController.clear();
       for (final c in _followUpControllers) {
         c.clear();
       }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save the recipe: $e')),
+      );
     }
   }
 

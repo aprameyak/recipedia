@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/recipe.dart';
 
 class RecipeService {
@@ -266,6 +267,19 @@ class RecipeService {
     await Future.delayed(const Duration(milliseconds: 300));
     // In a real app, this would update the database
     debugPrint('Recipe $recipeId rated with $rating stars');
+  }
+
+  static Future<Recipe> saveRecipe(Recipe recipe) async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) {
+      throw StateError('Sign in to post a recipe');
+    }
+    final inserted = await Supabase.instance.client
+        .from('recipes')
+        .insert(recipe.copyWith(authorId: user.id).toRow())
+        .select()
+        .single();
+    return Recipe.fromRow(inserted);
   }
 
   // Create a new recipe

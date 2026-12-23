@@ -59,6 +59,53 @@ Row level security:
 
 Likes, views, and ratings stay out of this phase. The `Recipe` model already carries them, so they can be added later as counters or a separate table.
 
+## Database schema overview
+
+The tables below are defined in `database_setup.sql`. `recipes` and `favorites` build on the existing `profiles` table, whose `id` references `auth.users(id)`.
+
+### `recipes`
+
+One row per recipe. `author_id` references `profiles(id)` with `ON DELETE CASCADE`, so deleting a profile deletes its recipes.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | `UUID` | Primary key, defaults to `gen_random_uuid()` |
+| `author_id` | `UUID` | Not null, references `profiles(id)`, cascade on delete |
+| `title` | `TEXT` | Not null |
+| `description` | `TEXT` | Not null, defaults to `''` |
+| `images` | `TEXT[]` | Not null, defaults to `'{}'` |
+| `ingredients` | `TEXT[]` | Not null, defaults to `'{}'` |
+| `instructions` | `TEXT[]` | Not null, defaults to `'{}'` |
+| `prep_time` | `INTEGER` | Not null, defaults to `0` |
+| `cook_time` | `INTEGER` | Not null, defaults to `0` |
+| `servings` | `INTEGER` | Not null, defaults to `1` |
+| `difficulty` | `TEXT` | Not null, defaults to `'Medium'` |
+| `categories` | `TEXT[]` | Not null, defaults to `'{}'` |
+| `tags` | `TEXT[]` | Not null, defaults to `'{}'` |
+| `is_published` | `BOOLEAN` | Not null, defaults to `TRUE` |
+| `created_at` | `TIMESTAMP WITH TIME ZONE` | Not null, defaults to `NOW()` |
+| `updated_at` | `TIMESTAMP WITH TIME ZONE` | Not null, defaults to `NOW()`, kept current by the `update_recipes_updated_at` trigger |
+
+Row level security is enabled. Anyone can select published recipes, and authors can also select their own unpublished ones (`is_published = TRUE OR auth.uid() = author_id`). Insert, update and delete require `auth.uid() = author_id`. Indexes cover `author_id`, `created_at` (descending), and GIN indexes on `categories` and `tags`. `anon` and `authenticated` can select; only `authenticated` can insert, update and delete.
+
+### `favorites`
+
+One row per user/recipe pair a user has favorited. The composite primary key means favoriting the same recipe twice leaves a single row.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `user_id` | `UUID` | Not null, references `profiles(id)`, cascade on delete |
+| `recipe_id` | `UUID` | Not null, references `recipes(id)`, cascade on delete |
+| `created_at` | `TIMESTAMP WITH TIME ZONE` | Not null, defaults to `NOW()` |
+
+The primary key is `(user_id, recipe_id)`, and an index on `recipe_id` supports looking up a recipe's favorites. Row level security is enabled: users can select, insert and delete only rows where `auth.uid() = user_id`. Only `authenticated` is granted select, insert and delete; there is no update, since a favorite is either present or removed.
+
+### Relationships
+
+- `profiles` 1-to-many `recipes` through `recipes.author_id`.
+- `profiles` many-to-many `recipes` through `favorites`: each favorite row joins one profile (`user_id`) to one recipe (`recipe_id`).
+- Deleting a profile cascades to its recipes and its favorites; deleting a recipe cascades to the favorites pointing at it.
+
 ## App changes
 
 - `RecipeService` reads from the `recipes` table through `supabase_flutter` and maps rows to `Recipe`. `Recipe.fromMap` and `toMap` need snake case column mapping, covered by unit tests.

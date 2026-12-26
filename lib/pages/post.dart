@@ -4,6 +4,19 @@ import 'package:recipedia/auth/auth.dart';
 import 'package:recipedia/models/recipe.dart';
 import 'package:recipedia/services/recipe_service.dart';
 
+String? validateTitle(String? value) =>
+    (value ?? '').trim().isEmpty ? 'Enter a recipe name' : null;
+
+String? validateImageUrl(String? value, {bool required = false}) {
+  final text = (value ?? '').trim();
+  if (text.isEmpty) return required ? 'Enter an image URL' : null;
+  final uri = Uri.tryParse(text);
+  final valid = uri != null &&
+      (uri.scheme == 'http' || uri.scheme == 'https') &&
+      uri.host.isNotEmpty;
+  return valid ? null : 'Enter a full http or https URL';
+}
+
 class PostPage extends StatefulWidget {
   const PostPage({super.key});
 
@@ -115,9 +128,7 @@ class _PostPageState extends State<PostPage> {
                   TextFormField(
                     controller: _recipeController,
                     decoration: const InputDecoration(labelText: 'Recipe Name'),
-                    validator: (value) => value == null || value.isEmpty
-                        ? 'Enter a recipe'
-                        : null,
+                    validator: validateTitle,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
@@ -125,9 +136,8 @@ class _PostPageState extends State<PostPage> {
                     decoration: const InputDecoration(
                       labelText: 'Main Image URL',
                     ),
-                    validator: (value) => value == null || value.isEmpty
-                        ? 'Enter an image URL'
-                        : null,
+                    validator: (value) =>
+                        validateImageUrl(value, required: true),
                   ),
                   const SizedBox(height: 12),
                   const Text("Other Images"),
@@ -142,6 +152,7 @@ class _PostPageState extends State<PostPage> {
                             decoration: InputDecoration(
                               labelText: 'Image URL ${index + 1}',
                             ),
+                            validator: validateImageUrl,
                           ),
                         ),
                         IconButton(

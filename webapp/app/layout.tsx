@@ -5,8 +5,8 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Recipedia - Connect, Share & Cook Amazing Recipes",
-  description: "Join the Recipedia community and discover thousands of delicious recipes from around the world. Share your culinary creations and connect with fellow food enthusiasts.",
+  title: "Recipedia - Share and Browse Recipes on iOS, Android and Web",
+  description: "Recipedia is a cross-platform app for posting and browsing recipes, with a profile for every cook.",
   icons: {
     icon: "/cooking-icon.svg",
     shortcut: "/cooking-icon.svg",

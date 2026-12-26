@@ -58,10 +58,10 @@ export default function Home() {
 
       <section className="bg-gradient-to-r from-green-600 to-green-800 text-white py-20">
         <div className="container mx-auto px-4 text-center">
-          <h2 className="text-5xl font-bold mb-6">Connect, Share & Cook Amazing Recipes</h2>
+          <h2 className="text-5xl font-bold mb-6">Share and Browse Recipes</h2>
           <p className="text-xl mb-8 max-w-2xl mx-auto">
-            Join the Recipedia community and discover thousands of delicious recipes from around the world. 
-            Share your culinary creations and connect with fellow food enthusiasts.
+            Post your own recipes, browse what others are cooking, and keep it all on your profile,
+            on iOS, Android or the web.
           </p>
           <button className="btn-primary bg-orange-500 hover:bg-orange-600 text-lg px-8 py-4">
             Join Recipedia Today

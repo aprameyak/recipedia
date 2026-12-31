@@ -14,7 +14,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   List<Recipe> featuredRecipes = [];
-  List<Recipe> trendingRecipes = [];
+  bool failed = false;
   List<Recipe> recentRecipes = [];
   bool isLoading = true;
 
@@ -30,18 +30,18 @@ class _HomePageState extends State<HomePage> {
     });
 
     try {
-      final featured = await RecipeService.getFeaturedRecipes();
-      final trending = await RecipeService.getTrendingRecipes();
-      final recent = await RecipeService.getRecentRecipes();
-
+      final recipes = await RecipeService().getRecentRecipes();
+      if (!mounted) return;
       setState(() {
-        featuredRecipes = featured;
-        trendingRecipes = trending;
-        recentRecipes = recent;
+        failed = false;
+        featuredRecipes = recipes.take(3).toList();
+        recentRecipes = recipes.skip(3).toList();
         isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
+        failed = true;
         isLoading = false;
       });
     }
@@ -110,10 +110,15 @@ class _HomePageState extends State<HomePage> {
                     _buildWelcomeSection(),
                     const SizedBox(height: 24),
                     
-                    // Featured Recipes
-                    _buildSectionHeader('Featured Recipes', 'See all'),
-                    const SizedBox(height: 16),
-                    _buildFeaturedRecipes(),
+                    if (failed)
+                      TextButton(onPressed: _loadData, child: const Text('Could not load recipes. Retry'))
+                    else if (featuredRecipes.isEmpty && !isLoading)
+                      const Text('No recipes published yet.')
+                    else ...[
+                      _buildSectionHeader('Featured Recipes', 'See all'),
+                      const SizedBox(height: 16),
+                      _buildFeaturedRecipes(),
+                    ],
                     const SizedBox(height: 32),
                     
                     // Quick Categories
@@ -122,16 +127,11 @@ class _HomePageState extends State<HomePage> {
                     _buildCategoriesGrid(),
                     const SizedBox(height: 32),
                     
-                    // Trending Recipes
-                    _buildSectionHeader('Trending Now', 'View all'),
-                    const SizedBox(height: 16),
-                    _buildRecipeList(trendingRecipes),
-                    const SizedBox(height: 32),
-                    
-                    // Recent Recipes
-                    _buildSectionHeader('Recently Added', 'See all'),
-                    const SizedBox(height: 16),
-                    _buildRecipeList(recentRecipes),
+                    if (recentRecipes.isNotEmpty) ...[
+                      _buildSectionHeader('Recently Added', 'See all'),
+                      const SizedBox(height: 16),
+                      _buildRecipeList(recentRecipes),
+                    ],
                     const SizedBox(height: 32),
                   ],
                 ),

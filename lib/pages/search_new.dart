@@ -32,7 +32,8 @@ class _SearchPageState extends State<SearchPage> {
 
   Future<void> _loadCategories() async {
     try {
-      final cats = await RecipeService.getAllCategories();
+      final cats = await RecipeService().getAllCategories();
+      if (!mounted) return;
       setState(() {
         categories = cats;
       });
@@ -41,26 +42,31 @@ class _SearchPageState extends State<SearchPage> {
     }
   }
 
-  Future<void> _performSearch() async {
-    if (_searchController.text.trim().isEmpty) {
-      setState(() {
-        searchResults = [];
-      });
-      return;
-    }
+  int _request = 0;
+  bool failed = false;
 
+  Future<void> _performSearch() async {
+    final request = ++_request;
     setState(() {
       isLoading = true;
+      failed = false;
     });
-
     try {
-      final results = await RecipeService.searchRecipes(_searchController.text.trim());
+      final results = await RecipeService().searchRecipes(
+        _searchController.text,
+        category: selectedCategory,
+        difficulty: selectedDifficulty,
+        time: selectedTimeFilter,
+      );
+      if (!mounted || request != _request) return;
       setState(() {
         searchResults = results;
         isLoading = false;
       });
-    } catch (e) {
+    } catch (_) {
+      if (!mounted || request != _request) return;
       setState(() {
+        failed = true;
         isLoading = false;
       });
     }
@@ -70,26 +76,20 @@ class _SearchPageState extends State<SearchPage> {
     setState(() {
       selectedCategory = selectedCategory == category ? '' : category;
     });
-    _applyFilters();
+    _performSearch();
   }
 
   void _filterByDifficulty(String difficulty) {
     setState(() {
       selectedDifficulty = selectedDifficulty == difficulty ? '' : difficulty;
     });
-    _applyFilters();
+    _performSearch();
   }
 
   void _filterByTime(String timeFilter) {
     setState(() {
       selectedTimeFilter = selectedTimeFilter == timeFilter ? '' : timeFilter;
     });
-    _applyFilters();
-  }
-
-  void _applyFilters() {
-    // In a real app, this would apply filters to the search results
-    // For now, we'll just trigger a new search
     _performSearch();
   }
 
@@ -354,6 +354,9 @@ class _SearchPageState extends State<SearchPage> {
       );
     }
 
+    if (failed) {
+      return TextButton(onPressed: _performSearch, child: const Text('Search failed. Retry'));
+    }
     if (searchResults.isEmpty) {
       return Center(
         child: Padding(

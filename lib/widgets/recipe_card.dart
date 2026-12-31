@@ -145,8 +145,8 @@ class RecipeCard extends StatelessWidget {
                         // Author Avatar
                         CircleAvatar(
                           radius: 16,
-                          backgroundImage: NetworkImage(recipe.authorAvatar),
-                          onBackgroundImageError: (exception, stackTrace) => const Icon(Icons.person),
+                          backgroundImage: recipe.authorAvatar.isEmpty ? null : NetworkImage(recipe.authorAvatar),
+                          child: recipe.authorAvatar.isEmpty ? const Icon(Icons.person) : null,
                         ),
                         const SizedBox(width: 8),
                         // Author Name

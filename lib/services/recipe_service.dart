@@ -37,15 +37,20 @@ class RecipeService {
   }
 
   Future<List<RecipeCategory>> getAllCategories() async {
-    final rows = await _client
-        .from('recipes')
-        .select('categories')
-        .eq('is_published', true);
     final counts = <String, int>{};
-    for (final row in rows) {
-      for (final name in List<String>.from(row['categories']).toSet()) {
-        counts[name] = (counts[name] ?? 0) + 1;
+    for (int offset = 0; ; offset += 100) {
+      final rows = await _client
+          .from('recipes')
+          .select('categories')
+          .eq('is_published', true)
+          .order('id')
+          .range(offset, offset + 99);
+      for (final row in rows) {
+        for (final name in List<String>.from(row['categories']).toSet()) {
+          counts[name] = (counts[name] ?? 0) + 1;
+        }
       }
+      if (rows.length < 100) break;
     }
     return (counts.keys.toList()..sort())
         .map(

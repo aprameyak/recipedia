@@ -6,7 +6,9 @@ import '../widgets/recipe_card.dart';
 import 'full_post.dart';
 
 class SearchPage extends StatefulWidget {
-  const SearchPage({super.key});
+  const SearchPage({super.key, this.service});
+
+  final RecipeService? service;
 
   @override
   State<SearchPage> createState() => _SearchPageState();
@@ -14,6 +16,7 @@ class SearchPage extends StatefulWidget {
 
 class _SearchPageState extends State<SearchPage> {
   final TextEditingController _searchController = TextEditingController();
+  late final _service = widget.service ?? RecipeService();
   List<Recipe> searchResults = [];
   List<RecipeCategory> categories = [];
   bool isLoading = false;
@@ -32,7 +35,7 @@ class _SearchPageState extends State<SearchPage> {
 
   Future<void> _loadCategories() async {
     try {
-      final cats = await RecipeService().getAllCategories();
+      final cats = await _service.getAllCategories();
       if (!mounted) return;
       setState(() {
         categories = cats;
@@ -42,17 +45,30 @@ class _SearchPageState extends State<SearchPage> {
     }
   }
 
+  bool get _hasSearch =>
+      _searchController.text.trim().isNotEmpty ||
+      selectedCategory.isNotEmpty ||
+      selectedDifficulty.isNotEmpty ||
+      selectedTimeFilter.isNotEmpty;
+
   int _request = 0;
   bool failed = false;
 
   Future<void> _performSearch() async {
     final request = ++_request;
+    if (!_hasSearch) {
+      setState(() {
+        isLoading = false;
+        searchResults = [];
+      });
+      return;
+    }
     setState(() {
       isLoading = true;
       failed = false;
     });
     try {
-      final results = await RecipeService().searchRecipes(
+      final results = await _service.searchRecipes(
         _searchController.text,
         category: selectedCategory,
         difficulty: selectedDifficulty,
@@ -312,7 +328,7 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   Widget _buildSearchResults() {
-    if (_searchController.text.trim().isEmpty) {
+    if (!_hasSearch) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

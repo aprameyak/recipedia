@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:recipedia/pages/search_new.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -73,4 +75,20 @@ void main() {
     expect(params['difficulty'], 'eq.Easy');
     expect(await recipes.searchRecipes('', time: 'Under 15 min'), hasLength(1));
   });
+
+  testWidgets(
+    'filtering without text shows results and clearing restores suggestions',
+    (tester) async {
+      await tester.pumpWidget(MaterialApp(home: SearchPage(service: recipes)));
+      await tester.pumpAndSettle();
+      final chip = find.widgetWithText(FilterChip, 'Easy');
+      await tester.ensureVisible(chip);
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      expect(find.text('Search Results (1)'), findsOneWidget);
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      expect(find.text('Popular Searches'), findsOneWidget);
+    },
+  );
 }

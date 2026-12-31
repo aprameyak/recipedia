@@ -1,81 +1,76 @@
+import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:recipedia/services/recipe_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
-  group('RecipeService', () {
-    test('getAllRecipes returns the seeded recipes', () async {
-      final recipes = await RecipeService.getAllRecipes();
-      expect(recipes.map((r) => r.id), containsAll(['1', '2', '3']));
-    });
-
-    test('getFeaturedRecipes returns at most three', () async {
-      final recipes = await RecipeService.getFeaturedRecipes();
-      expect(recipes.length, lessThanOrEqualTo(3));
-      expect(recipes, isNotEmpty);
-    });
-
-    test('getRecipesByCategory only returns matching recipes', () async {
-      final recipes = await RecipeService.getRecipesByCategory('Desserts');
-      expect(recipes, isNotEmpty);
-      expect(recipes.every((r) => r.categories.contains('Desserts')), true);
-    });
-
-    test('getRecipesByCategory returns nothing for an unknown category', () async {
-      expect(await RecipeService.getRecipesByCategory('Nope'), isEmpty);
-    });
-
-    test('getRecipeById finds a recipe', () async {
-      final recipe = await RecipeService.getRecipeById('1');
-      expect(recipe?.title, 'Chocolate Chip Cookies');
-    });
-
-    test('getRecipeById returns null for an unknown id', () async {
-      expect(await RecipeService.getRecipeById('missing'), isNull);
-    });
-
-    test('getAllCategories returns categories', () async {
-      final categories = await RecipeService.getAllCategories();
-      expect(categories.map((c) => c.id), contains('desserts'));
-    });
-
-    test('searchRecipes ignores case', () async {
-      final recipes = await RecipeService.searchRecipes('CHOCOLATE');
-      expect(recipes.map((r) => r.id), contains('1'));
-    });
-
-    test('searchRecipes matches ingredients', () async {
-      final recipes = await RecipeService.searchRecipes('chocolate chips');
-      expect(recipes.map((r) => r.id), contains('1'));
-    });
-
-    test('searchRecipes returns nothing when nothing matches', () async {
-      expect(await RecipeService.searchRecipes('zzzzzz'), isEmpty);
-    });
-
-    test('getTrendingRecipes sorts by views descending', () async {
-      final recipes = await RecipeService.getTrendingRecipes();
-      for (var i = 1; i < recipes.length; i++) {
-        expect(recipes[i - 1].views, greaterThanOrEqualTo(recipes[i].views));
-      }
-    });
-
-    test('getRecentRecipes sorts by creation date descending', () async {
-      final recipes = await RecipeService.getRecentRecipes();
-      for (var i = 1; i < recipes.length; i++) {
-        expect(
-          recipes[i - 1].createdAt.isAfter(recipes[i].createdAt) ||
-              recipes[i - 1].createdAt.isAtSameMomentAs(recipes[i].createdAt),
-          true,
+  final row = {
+    'id': 'one',
+    'title': 'Bread',
+    'description': 'Crispy crust',
+    'ingredients': ['Whole wheat flour'],
+    'tags': ['vegan'],
+    'categories': ['Baking'],
+    'prep_time': 10,
+    'profiles': {'display_name': 'Alex'},
+  };
+  late RecipeService recipes;
+  late Map<String, String> params;
+  setUp(() {
+    final client = SupabaseClient(
+      'https://example.test',
+      'test',
+      httpClient: MockClient((request) async {
+        expect(request.url.path, '/rest/v1/recipes');
+        params = request.url.queryParameters;
+        expect(params['is_published'], 'eq.true');
+        return http.Response(
+          jsonEncode(params['id'] == 'eq.missing' ? [] : [row]),
+          200,
+          request: request,
+          headers: {'content-type': 'application/json'},
         );
-      }
-    });
+      }),
+    );
+    addTearDown(client.dispose);
+    recipes = RecipeService(client);
+  });
 
-    test('createRecipe assigns a new id and stores the recipe', () async {
-      final template = (await RecipeService.getRecipeById('1'))!;
-      final created = await RecipeService.createRecipe(template.copyWith(title: 'Brand New'));
-      expect(created.id, isNot('1'));
-      expect(created.title, 'Brand New');
-      expect(await RecipeService.getRecipeById(created.id), isNotNull);
-    });
+  test('feed loads the most recent recipes and their authors', () async {
+    final result = await recipes.getRecentRecipes();
+    expect(result.single.authorName, 'Alex');
+    expect(params['order'], startsWith('created_at.desc'));
+    expect(
+      params['select'],
+      contains('profiles(display_name,profile_image_url)'),
+    );
+  });
+  test('detail checks the recipe id and handles a missing post', () async {
+    expect((await recipes.getRecipeById('one'))?.title, 'Bread');
+    expect(params['id'], 'eq.one');
+    expect(await recipes.getRecipeById('missing'), isNull);
+  });
+  test('search matches title, description, ingredients and tags', () async {
+    for (final term in ['bread', 'CRUST', 'wheat', 'vegan']) {
+      expect((await recipes.searchRecipes(term)).single.id, 'one');
+    }
+    expect(await recipes.searchRecipes('cheese'), isEmpty);
+  });
+  test('categories and filters use published recipes', () async {
+    expect((await recipes.getAllCategories()).single.name, 'Baking');
+    expect(
+      await recipes.searchRecipes(
+        '',
+        category: 'Baking',
+        difficulty: 'Easy',
+        time: 'Over 60 min',
+      ),
+      isEmpty,
+    );
+    expect(params['categories'], contains('Baking'));
+    expect(params['difficulty'], 'eq.Easy');
+    expect(await recipes.searchRecipes('', time: 'Under 15 min'), hasLength(1));
   });
 }

@@ -62,7 +62,8 @@ class FullPostPage extends StatelessWidget {
                     children: [
                       CircleAvatar(
                         radius: 16,
-                        backgroundImage: NetworkImage(recipe.authorAvatar),
+                        backgroundImage: recipe.authorAvatar.isEmpty ? null : NetworkImage(recipe.authorAvatar),
+                        child: recipe.authorAvatar.isEmpty ? const Icon(Icons.person) : null,
                       ),
                       const SizedBox(width: 8),
                       Text(

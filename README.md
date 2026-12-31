@@ -6,20 +6,14 @@ Recipedia started as ChefSocial.
 
 ## Project status
 
-This is a work in progress. Auth and profiles talk to Supabase, but recipes do not yet:
-
-- The home feed, recipe detail, and search screens read from hardcoded mock recipes in `lib/services/recipe_service.dart`.
-- The post screen (`lib/pages/post.dart`) validates the form and shows a confirmation, but does not save the recipe anywhere.
-- The favorites screen (`lib/pages/favorites.dart`) is a placeholder.
-
-`database_setup.sql` already defines `recipes` and `favorites` tables with row level security for when the app is connected. The plan is in [docs/PRD-recipes-backend.md](docs/PRD-recipes-backend.md).
+Auth, profiles and published recipes use Supabase. The home feed shows the newest posts first. Search matches recipe titles, descriptions, ingredients and tags. The post screen saves recipes for the signed-in user. Favorites are still a placeholder.
 
 ## Features
 
 - Email/password sign up, login, and password reset through Supabase Auth, with an auth gate that routes signed-in users to the home screen (`lib/auth/`)
 - User profiles stored in a Supabase `profiles` table, with display name, bio, and privacy flag (`lib/services/profile_service.dart`)
 - Profile photo upload from camera or gallery with cropping, stored in a Supabase `avatars` storage bucket (`lib/utils/image_picker_utils.dart`)
-- Recipe feed with featured, trending, and recent sections, plus search and category filters (currently over mock data)
+- Published recipe feed with search and category filters
 - Optional random food background on the home screen from the Pexels API
 
 ## Tech stack
@@ -51,7 +45,7 @@ Prerequisites: Flutter with Dart SDK 3.8 or newer. Because `rust_builder/` is a 
    flutter run
    ```
 
-The Supabase project URL and anon key are set in `lib/main.dart`. To use your own Supabase project, change them there and run `database_setup.sql` in the Supabase SQL editor. It creates the `profiles` table, row level security policies, the new-user trigger, and the `avatars` storage bucket.
+Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` in the asset above to override the defaults in `lib/main.dart`. Use a public client key only. The asset ships with the app. For a new project, run `database_setup.sql` in the Supabase SQL editor. It creates the `profiles`, `recipes` and `favorites` tables, row level security policies, the new-user trigger, and the `avatars` storage bucket.
 
 ### Web site
 
@@ -76,7 +70,7 @@ Unit tests in `test/` cover the recipe and profile models, `RecipeService`, and 
 
 - `lib/main.dart` loads the `.env` asset, initializes Supabase, and shows `AuthGate` (`lib/auth/gate.dart`), which listens to Supabase auth state and shows either the login page or the home page.
 - After login, a bottom navigation bar (`lib/widgets/main_scaffold_with_bottom_navbar.dart`) switches between home, search, post, favorites, and profile pages in `lib/pages/`.
-- `ProfileService` reads and writes the `profiles` table and the `avatars` bucket. `RecipeService` returns mock `Recipe` objects (`lib/models/recipe.dart`) and is the place to swap in a real data source.
+- `ProfileService` reads and writes the `profiles`, `recipes` and `favorites` tables and the `avatars` bucket. `RecipeService` loads published recipes and author profiles from Supabase.
 - `webapp/` is a separate Next.js App Router site with `/`, `/support`, and `/privacy` pages. It does not talk to Supabase.
 
 ## Project structure
